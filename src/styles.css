@@ -2418,6 +2418,30 @@ a {
   box-shadow: 0 0 0 3px rgba(14, 159, 110, 0.18);
 }
 
+.map-loading {
+  position: absolute;
+  left: calc(var(--panel-w) + 36px);
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 99px;
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  z-index: 18;
+  pointer-events: none;
+}
+
+.map-loading svg {
+  color: var(--accent);
+}
+
 .map-error {
   position: absolute;
   top: 16px;
@@ -3109,10 +3133,40 @@ kbd {
     display: none;
   }
 
-  .map-error {
+  .map-loading {
+  position: absolute;
+  left: calc(var(--panel-w) + 36px);
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 99px;
+  background: var(--surface);
+  backdrop-filter: var(--glass);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  z-index: 18;
+  pointer-events: none;
+}
+
+.map-loading svg {
+  color: var(--accent);
+}
+
+.map-error {
     left: 10px;
     right: 10px;
     top: 12px;
+  }
+
+  .map-loading {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 78px;
   }
 
   .ask-fab {

@@ -46,7 +46,7 @@ import type {
   StyleKey,
   TravelMode,
 } from './lib/types'
-import { MenuIcon, SparkleIcon, WarningIcon } from './components/Icons'
+import { MenuIcon, SparkleIcon, SpinnerIcon, WarningIcon } from './components/Icons'
 
 const HOME: MapViewState = { lng: -85.3097, lat: 35.0456, zoom: 12.2, bearing: 0, pitch: 0 }
 
@@ -911,6 +911,13 @@ export default function App() {
         onMarkerClick={handleMarkerClick}
         onError={handleMapError}
       />
+
+      {!mapReady && (
+        <div className="map-loading" role="status">
+          <SpinnerIcon size={16} />
+          <span>Loading map…</span>
+        </div>
+      )}
 
       {mapError && (
         <div className="map-error" role="alert">

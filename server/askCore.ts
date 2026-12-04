@@ -197,6 +197,9 @@ function normaliseBody(contentType: string, body: string): { answer: string; raw
       }
     }
   }
+  if (/^<!doctype html/i.test(trimmed) || /^<html/i.test(trimmed)) {
+    return { answer: '', raw: trimmed.slice(0, 500) }
+  }
   // Markdown / HTML / plain text
   const stripped = trimmed
     .replace(/<br\s*\/?>/gi, '\n')
@@ -214,11 +217,12 @@ async function attempt(
   shapeIndex: number,
   input: AskInput,
   signal?: AbortSignal,
+  timeoutMs = 45_000,
 ): Promise<AskAnswer> {
   const shape = SHAPES[shapeIndex]
   const base = askUrl()
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 55_000)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   const onAbort = () => controller.abort()
   signal?.addEventListener('abort', onAbort)
 
