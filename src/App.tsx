@@ -912,7 +912,7 @@ export default function App() {
         onError={handleMapError}
       />
 
-      {!mapReady && (
+      {!mapReady && !needsToken && (
         <div className="map-loading" role="status">
           <SpinnerIcon size={16} />
           <span>Loading map…</span>

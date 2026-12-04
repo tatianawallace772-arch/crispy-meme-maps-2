@@ -81,6 +81,7 @@ The repo is Vercel-ready:
 
 - `vercel.json` pins the Vite framework, build command, output directory, and a 60s max duration for `api/ask`
 - `api/ask.ts` is a serverless proxy around `server/askCore.ts` (shared with the dev middleware)
+- `api/config.ts` hands the browser the public token at runtime, so an env var change doesn't require a code change
 - Add `VITE_MAPBOX_TOKEN` in the Vercel project (Production + Preview) before the first build; without it the deployed app shows the token setup screen
 - `ASK_BASE_URL` can be set server-side to point the proxy at a different workflow
 

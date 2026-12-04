@@ -271,7 +271,13 @@ export default function MapCanvas(props: Props) {
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
-    mapboxgl.accessToken = getMapboxToken()
+    const token = getMapboxToken()
+    if (!token) {
+      // No token yet — the app shows a setup screen, so don't spam map errors.
+      propsRef.current.onError('Add a Mapbox token to load the map.')
+      return
+    }
+    mapboxgl.accessToken = token
     let map: mapboxgl.Map
     try {
       map = new mapboxgl.Map({
