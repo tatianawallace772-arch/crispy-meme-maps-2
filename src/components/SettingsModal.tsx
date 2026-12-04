@@ -15,12 +15,16 @@ export default function SettingsModal({ open, onClose, onClearData, onNotify, sa
   const [token, setToken] = useState('')
   const [askUrl, setAskUrlValue] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
+  const [testState, setTestState] = useState<'idle' | 'testing' | 'ok' | 'fail'>('idle')
+  const [testMessage, setTestMessage] = useState('')
 
   useEffect(() => {
     if (!open) return
     setToken(getMapboxToken())
     setAskUrlValue(getAskUrl())
     setConfirmClear(false)
+    setTestState('idle')
+    setTestMessage('')
   }, [open])
 
   useEffect(() => {
@@ -73,6 +77,37 @@ export default function SettingsModal({ open, onClose, onClearData, onNotify, sa
                 Open tokens <ExternalIcon size={12} />
               </a>
             </p>
+            <div className="token-test">
+              <button
+                className="btn btn--ghost btn--sm"
+                disabled={!token.trim() || testState === 'testing'}
+                onClick={async () => {
+                  setTestState('testing')
+                  setTestMessage('')
+                  try {
+                    const res = await fetch(
+                      `https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${encodeURIComponent(token.trim())}`,
+                    )
+                    if (res.ok) {
+                      setTestState('ok')
+                      setTestMessage('Token is valid and can load styles.')
+                    } else {
+                      const body = await res.json().catch(() => null)
+                      setTestState('fail')
+                      setTestMessage(body?.message || `Mapbox rejected it (${res.status}). Check URL restrictions.`)
+                    }
+                  } catch {
+                    setTestState('fail')
+                    setTestMessage('Could not reach Mapbox from this browser.')
+                  }
+                }}
+              >
+                {testState === 'testing' ? 'Testing…' : 'Test token'}
+              </button>
+              {testState !== 'idle' && testState !== 'testing' && (
+                <span className={`token-test__result token-test__result--${testState}`}>{testMessage}</span>
+              )}
+            </div>
           </section>
 
           <section className="field-group">

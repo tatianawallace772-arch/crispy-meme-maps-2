@@ -2785,6 +2785,28 @@ a {
   border-radius: 5px;
 }
 
+.token-test {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.token-test__result {
+  font-size: 11px;
+  line-height: 1.4;
+  flex: 1;
+  min-width: 0;
+}
+
+.token-test__result--ok {
+  color: var(--success);
+}
+
+.token-test__result--fail {
+  color: var(--danger);
+}
+
 .shortcuts {
   display: grid;
   grid-template-columns: 1fr 1fr;
