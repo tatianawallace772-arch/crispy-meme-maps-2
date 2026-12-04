@@ -18,6 +18,17 @@ export function askMiddleware(): Plugin {
       })
 
       server.middlewares.use('/api/ask', async (req, res) => {
+        if (req.url?.includes('mode=config')) {
+          res.setHeader('content-type', 'application/json; charset=utf-8')
+          res.setHeader('cache-control', 'no-store')
+          res.end(
+            JSON.stringify({
+              mapboxToken: (process.env.VITE_MAPBOX_TOKEN || '').trim(),
+              askProxy: true,
+            }),
+          )
+          return
+        }
         const chunks: Buffer[] = []
         for await (const chunk of req) chunks.push(Buffer.from(chunk as any))
         const raw = Buffer.concat(chunks).toString('utf8')

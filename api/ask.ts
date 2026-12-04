@@ -28,7 +28,20 @@ async function readBody(req: any): Promise<any> {
   }
 }
 
+function configPayload() {
+  return {
+    mapboxToken: (process.env.VITE_MAPBOX_TOKEN || process.env.MAPBOX_TOKEN || '').trim(),
+    askProxy: true,
+  }
+}
+
 export default async function handler(req: any, res: any) {
+  const requestUrl = new URL(req.url ?? '/api/ask', 'http://localhost')
+  // `/api/ask?mode=config` is a fallback for `/api/config` (see main.tsx).
+  if (requestUrl.searchParams.get('mode') === 'config') {
+    send(res, 200, configPayload())
+    return
+  }
   if (req.method === 'OPTIONS') {
     res.statusCode = 204
     res.setHeader('allow', 'POST, GET, OPTIONS')

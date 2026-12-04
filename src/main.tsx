@@ -13,14 +13,20 @@ async function resolveRuntimeConfig() {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), 2500)
   try {
-    const res = await fetch('/api/config', { signal: controller.signal })
-    if (!res.ok) return
-    const data = await res.json()
-    if (typeof data?.mapboxToken === 'string' && data.mapboxToken.startsWith('pk.')) {
-      setMapboxToken(data.mapboxToken.trim())
+    const endpoints = ['/api/config', '/api/ask?mode=config']
+    for (const endpoint of endpoints) {
+      try {
+        const res = await fetch(endpoint, { signal: controller.signal })
+        if (!res.ok) continue
+        const data = await res.json()
+        if (typeof data?.mapboxToken === 'string' && data.mapboxToken.startsWith('pk.')) {
+          setMapboxToken(data.mapboxToken.trim())
+          return
+        }
+      } catch {
+        /* try the next endpoint */
+      }
     }
-  } catch {
-    /* offline or no config endpoint — the token gate will handle it */
   } finally {
     window.clearTimeout(timer)
   }
