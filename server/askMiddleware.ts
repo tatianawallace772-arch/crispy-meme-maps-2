@@ -1,5 +1,29 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 import { askUpstream } from './askCore'
+
+/**
+ * Vite inlines .env vars into the client bundle but does not export them on
+ * process.env, so middleware code has to read the file itself.
+ */
+function readEnvFile(key: string): string {
+  try {
+    const text = readFileSync(resolve(process.cwd(), '.env'), 'utf8')
+    for (const line of text.split('\n')) {
+      const match = /^\s*(?:export\s+)?([A-Za-z0-9_]+)\s*=\s*(.*)\s*$/.exec(line)
+      if (!match || match[1] !== key) continue
+      return match[2].replace(/^["']|["']$/g, '').trim()
+    }
+  } catch {
+    /* no .env file: fall through */
+  }
+  return ''
+}
+
+function publicToken(): string {
+  return (process.env.VITE_MAPBOX_TOKEN || readEnvFile('VITE_MAPBOX_TOKEN') || '').trim()
+}
 
 /** Serves the same /api/ask contract that the Vercel function provides, in dev/preview. */
 export function askMiddleware(): Plugin {
@@ -11,7 +35,7 @@ export function askMiddleware(): Plugin {
         res.setHeader('cache-control', 'no-store')
         res.end(
           JSON.stringify({
-            mapboxToken: (process.env.VITE_MAPBOX_TOKEN || '').trim(),
+            mapboxToken: publicToken(),
             askProxy: true,
           }),
         )
@@ -23,7 +47,7 @@ export function askMiddleware(): Plugin {
           res.setHeader('cache-control', 'no-store')
           res.end(
             JSON.stringify({
-              mapboxToken: (process.env.VITE_MAPBOX_TOKEN || '').trim(),
+              mapboxToken: publicToken(),
               askProxy: true,
             }),
           )
