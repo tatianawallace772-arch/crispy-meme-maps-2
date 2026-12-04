@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MapViewState, StyleKey } from '../lib/types'
-import { MAP_STYLES, styleThumb } from '../lib/mapbox'
+import { MAP_STYLES } from '../lib/mapbox'
 import {
   CheckIcon,
   CompassIcon,
@@ -113,7 +113,11 @@ export default function MapControls({
                     aria-checked={styleKey === key}
                   >
                     <span className="style-option__thumb">
-                      <img src={styleThumb(key)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                      <span
+                        className="style-option__swatch"
+                        style={{ backgroundImage: MAP_STYLES[key].swatch }}
+                        aria-hidden="true"
+                      />
                       {styleKey === key && (
                         <span className="style-option__check">
                           <CheckIcon size={13} />

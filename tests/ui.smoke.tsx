@@ -94,6 +94,17 @@ async function main() {
     Array.from(doc.querySelectorAll(sel)).find((el) => (el.textContent ?? '').includes(needle)) as HTMLElement | undefined
   const click = (el?: HTMLElement) => el?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
 
+  // 0. Style menu renders local swatches (Static Images returns 500 for raster styles)
+  click(doc.querySelector('[aria-label="Map styles"]') as HTMLElement)
+  await wait(120)
+  const swatches = doc.querySelectorAll('.style-option__swatch')
+  if (swatches.length >= 6) console.log('ok: style swatches', swatches.length)
+  else { fails++; console.log('FAIL: style swatches', swatches.length) }
+  if (doc.querySelectorAll('.style-option__thumb img').length === 0) console.log('ok: no network thumbnails')
+  else { fails++; console.log('FAIL: style thumbnails still fetch images') }
+  click(doc.querySelector('[aria-label="Map styles"]') as HTMLElement)
+  await wait(120)
+
   // 1. Ask panel embeds the Dappier widget
   click(doc.querySelector('.ask-fab') as HTMLElement)
   await wait(140)

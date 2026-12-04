@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
-import { MAP_STYLES, getMapboxToken } from '../lib/mapbox'
+import { MAP_STYLES, getMapboxToken, styleUrls } from '../lib/mapbox'
 import type { LngLat, MapViewState, RouteResult, StyleKey, Place } from '../lib/types'
 
 export interface MapMarker {
@@ -80,6 +80,54 @@ export default function MapCanvas(props: Props) {
   const userMarker = useRef<mapboxgl.Marker | null>(null)
   const readyRef = useRef(false)
   const appliedStyle = useRef(props.styleKey)
+  const styleChain = useRef<{ key: StyleKey; urls: string[]; index: number } | null>(null)
+  const styleTimer = useRef<number | null>(null)
+
+  const clearStyleTimer = useCallback(() => {
+    if (styleTimer.current !== null) {
+      window.clearTimeout(styleTimer.current)
+      styleTimer.current = null
+    }
+  }, [])
+
+  /**
+   * Switches styles, walking MAP_STYLES[key].fallbacks if a style never loads
+   * (satellite imagery in particular can be rate-limited or retired upstream).
+   */
+  const applyStyle = useCallback(
+    (key: StyleKey, index = 0) => {
+      const map = mapRef.current
+      if (!map) return
+      const urls = styleUrls(key)
+      const url = urls[Math.min(index, urls.length - 1)]
+      styleChain.current = { key, urls, index }
+      clearStyleTimer()
+      readyRef.current = false
+      try {
+        map.setStyle(url)
+      } catch (err) {
+        propsRef.current.onError(`Could not switch to ${MAP_STYLES[key].label}: ${(err as Error).message}`)
+        return
+      }
+      styleTimer.current = window.setTimeout(() => {
+        const chain = styleChain.current
+        if (!chain || chain.index !== index) return
+        if (index + 1 < urls.length) {
+          applyStyle(key, index + 1)
+          return
+        }
+        const keptKey = appliedStyle.current
+        styleChain.current = null
+        propsRef.current.onError(
+          `The ${MAP_STYLES[key].label} style didn't load, so the map stayed on ${MAP_STYLES[keptKey].label}. ` +
+            'Satellite imagery is served by Mapbox and can be rate-limited or retired for some accounts.',
+        )
+        readyRef.current = true
+        map.setStyle(MAP_STYLES[keptKey].url)
+      }, 12_000)
+    },
+    [clearStyleTimer],
+  )
 
   /* ----------------------------- overlay sync ---------------------------- */
 
@@ -359,7 +407,13 @@ export default function MapCanvas(props: Props) {
     })
 
     map.on('style.load', () => {
-      if (!readyRef.current) return
+      const chain = styleChain.current
+      if (chain) {
+        appliedStyle.current = chain.key
+        styleChain.current = null
+      }
+      clearStyleTimer()
+      readyRef.current = true
       ensureOverlays()
       syncMarkers()
       syncUserDot()
@@ -375,14 +429,36 @@ export default function MapCanvas(props: Props) {
 
     map.on('error', (event: any) => {
       const error = event?.error
-      const status = error?.status
+      const status: number | undefined = typeof error?.status === 'number' ? error.status : undefined
       const message = String(error?.message ?? '')
+      const label = MAP_STYLES[propsRef.current.styleKey]?.label ?? 'map'
+
       if (status === 401 || status === 403) {
         propsRef.current.onError(
           'Mapbox rejected the access token. Add a valid public token in Settings.',
           status,
         )
-      } else if (!/Failed to fetch|NetworkError|TypeError/i.test(message)) {
+        return
+      }
+      if (status === 429) {
+        propsRef.current.onError(
+          `Mapbox is rate-limiting ${label.toLowerCase()} tiles right now (HTTP 429). Try another style, or retry in a minute.`,
+          status,
+        )
+        return
+      }
+      // A single tile, sprite or glyph failing is noisy and usually transient —
+      // it should not take over the screen as a map error.
+      if (event?.sourceId || /tile|sprite|glyph|source/i.test(message)) return
+
+      if (/style/i.test(message)) {
+        const chain = styleChain.current
+        if (chain && chain.index + 1 < chain.urls.length) {
+          applyStyle(chain.key, chain.index + 1)
+          return
+        }
+      }
+      if (!/Failed to fetch|NetworkError|TypeError/i.test(message)) {
         propsRef.current.onError(message || 'Map error', status)
       }
     })
@@ -391,6 +467,7 @@ export default function MapCanvas(props: Props) {
     observer.observe(container)
 
     return () => {
+      clearStyleTimer()
       observer.disconnect()
       markerObjects.current.forEach((m) => m.remove())
       markerObjects.current.clear()
@@ -407,13 +484,10 @@ export default function MapCanvas(props: Props) {
 
   // Style switching
   useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    const style = MAP_STYLES[props.styleKey]
-    if (!style || appliedStyle.current === props.styleKey) return
-    appliedStyle.current = props.styleKey
-    map.setStyle(style.url)
-  }, [props.styleKey])
+    if (!mapRef.current) return
+    if (appliedStyle.current === props.styleKey) return
+    applyStyle(props.styleKey, 0)
+  }, [props.styleKey, applyStyle])
 
   useEffect(() => {
     if (!readyRef.current) return

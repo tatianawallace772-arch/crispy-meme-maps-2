@@ -30,29 +30,60 @@ export function setMapboxToken(token: string) {
 
 export const MAP_STYLES: Record<
   StyleKey,
-  { label: string; url: string; dark: boolean; icon: string }
+  { label: string; url: string; dark: boolean; icon: string; swatch: string; fallbacks?: string[] }
 > = {
-  streets: { label: 'Streets', url: 'mapbox://styles/mapbox/streets-v12', dark: false, icon: '🛣️' },
+  streets: {
+    label: 'Streets',
+    url: 'mapbox://styles/mapbox/streets-v12',
+    dark: false,
+    icon: '🛣️',
+    swatch: 'linear-gradient(135deg,#eef3f7 0%,#dbe4ec 55%,#c6d6c4 100%)',
+  },
   satellite: {
     label: 'Satellite',
     url: 'mapbox://styles/mapbox/satellite-streets-v12',
     dark: true,
     icon: '🛰️',
+    swatch: 'linear-gradient(135deg,#1f3a26 0%,#41693c 38%,#7c8a58 62%,#2b4a63 100%)',
+    // Satellite imagery comes from Mapbox's raster tileset, which is
+    // occasionally rate-limited or retired for some accounts, so degrade to
+    // the plain imagery style before giving up on the switch.
+    fallbacks: ['mapbox://styles/mapbox/satellite-v9'],
   },
-  outdoors: { label: 'Outdoors', url: 'mapbox://styles/mapbox/outdoors-v12', dark: false, icon: '⛰️' },
-  light: { label: 'Light', url: 'mapbox://styles/mapbox/light-v11', dark: false, icon: '☀️' },
-  dark: { label: 'Dark', url: 'mapbox://styles/mapbox/dark-v11', dark: true, icon: '🌙' },
+  outdoors: {
+    label: 'Outdoors',
+    url: 'mapbox://styles/mapbox/outdoors-v12',
+    dark: false,
+    icon: '⛰️',
+    swatch: 'linear-gradient(135deg,#e6eed6 0%,#bfd0a8 55%,#8fa87c 100%)',
+  },
+  light: {
+    label: 'Light',
+    url: 'mapbox://styles/mapbox/light-v11',
+    dark: false,
+    icon: '☀️',
+    swatch: 'linear-gradient(135deg,#fbfcfd 0%,#eceff3 55%,#dfe5ec 100%)',
+  },
+  dark: {
+    label: 'Dark',
+    url: 'mapbox://styles/mapbox/dark-v11',
+    dark: true,
+    icon: '🌙',
+    swatch: 'linear-gradient(135deg,#1c2433 0%,#141a26 55%,#0d111a 100%)',
+  },
   night: {
     label: 'Night drive',
     url: 'mapbox://styles/mapbox/navigation-night-v1',
     dark: true,
     icon: '🌃',
+    swatch: 'linear-gradient(135deg,#101c38 0%,#1b2b4d 55%,#2d4270 100%)',
   },
 }
 
-export function styleThumb(key: StyleKey): string {
-  const style = MAP_STYLES[key].url.split('mapbox://styles/')[1]
-  return `https://api.mapbox.com/styles/v1/${style}/static/-85.3097,35.0456,10,0/168x104?access_token=${getMapboxToken()}&attribution=false&logo=false`
+/** Primary style URL plus any stand-ins to try if it fails to load. */
+export function styleUrls(key: StyleKey): string[] {
+  const style = MAP_STYLES[key]
+  return [style.url, ...(style.fallbacks ?? [])]
 }
 
 export class MapboxError extends Error {

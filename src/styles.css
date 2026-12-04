@@ -2334,11 +2334,11 @@ a {
   transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
-.style-option__thumb img {
+.style-option__swatch {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  display: block;
+  background-size: cover;
 }
 
 .style-option:hover .style-option__thumb {
