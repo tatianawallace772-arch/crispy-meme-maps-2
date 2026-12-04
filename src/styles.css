@@ -1679,6 +1679,55 @@ a {
   position: relative;
 }
 
+/* Embedded Dappier Ask AI widget */
+.ask__embed {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--surface);
+  position: relative;
+}
+
+.ask__frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  display: block;
+  background: #fff;
+  color-scheme: light;
+}
+
+.ask__fallback {
+  margin: auto;
+  padding: 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.ask__fallback strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.ask__fallback p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  max-width: 280px;
+}
+
+.ask__fallback code {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+  word-break: break-all;
+}
+
 .ask__welcome {
   display: flex;
   flex-direction: column;
@@ -2132,7 +2181,11 @@ a {
   justify-content: space-between;
   font-size: 10px;
   color: var(--muted);
-  padding: 0 4px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+  gap: 8px;
 }
 
 /* ============================================================

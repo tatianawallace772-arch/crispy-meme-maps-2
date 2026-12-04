@@ -6,6 +6,49 @@ export const ASK_BASE_URL =
 
 const TRANSPORT_KEY = 'arenamaps.ask.transport'
 const URL_KEY = 'arenamaps.ask.url'
+const WIDGET_KEY = 'arenamaps.ask.widget'
+
+/**
+ * The hosted Ask AI widget page. Dappier does not publish a JSON chat endpoint
+ * for widgets, so this URL is rendered in an iframe rather than called with
+ * fetch().
+ */
+export const ASK_WIDGET_URL =
+  ((import.meta as any).env?.VITE_ASK_WIDGET_URL as string | undefined)?.trim() || DEFAULT_ASK_URL
+
+/** Accepts `host/path`, `https://host/path`; returns '' when unusable. */
+export function normaliseWidgetUrl(raw: string): string {
+  const value = (raw || '').trim()
+  if (!value) return ''
+  const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value}`
+  try {
+    const url = new URL(withScheme)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return ''
+    return url.toString()
+  } catch {
+    return ''
+  }
+}
+
+export function getAskWidgetUrl(): string {
+  try {
+    const stored = localStorage.getItem(WIDGET_KEY)
+    if (stored && normaliseWidgetUrl(stored)) return stored.trim()
+  } catch {
+    /* ignore */
+  }
+  return ASK_WIDGET_URL
+}
+
+export function setAskWidgetUrl(url: string) {
+  try {
+    const value = url.trim()
+    if (!value) localStorage.removeItem(WIDGET_KEY)
+    else localStorage.setItem(WIDGET_KEY, value)
+  } catch {
+    /* ignore */
+  }
+}
 
 export function getAskUrl(): string {
   try {

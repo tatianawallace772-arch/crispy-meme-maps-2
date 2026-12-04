@@ -31,11 +31,10 @@ A fast, Google-Maps-style web map built on **Mapbox GL JS** with an **AI copilot
 - Auto-prompts for your location when no origin is set; "use my location" and swap
 
 **Ask Maps**
-- Chat UI with markdown rendering, typing indicator, retry, and follow-up chips
-- Sends map context (center, zoom, style, visible places) with each question
-- Parses answers for structured map actions (`places`, `center`, `zoom`, `route`) and falls back to geocoding place names found in the prose
-- Results become numbered pins, auto-fit the map, and can be opened or routed to in one tap
-- Resilient transport: server proxy first, direct browser call second, with an explicit error + retry state
+- Hosts your Dappier Ask AI widget inside the app's Ask panel (iframe), with a one-click "open in new tab"
+- Uses the widget link from Dappier directly, so answers, follow-ups, and styling stay in Dappier's hands
+- Widget URL is configurable in Settings and via `VITE_ASK_WIDGET_URL`; no key or proxy is needed
+- Answer → map parsing (`parseAskAnswer`, place extraction) is kept in `src/lib/ask.ts` for a future JSON endpoint
 
 ## Quick start
 
@@ -59,19 +58,28 @@ npm run preview
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `VITE_MAPBOX_TOKEN` | Mapbox public token (`pk.*`) for tiles, geocoding, and directions | none — the app shows a token setup screen |
-| `VITE_ASK_BASE_URL` | Ask Maps workflow endpoint | the workflow URL in `src/lib/ask.ts` |
-| `ASK_BASE_URL` | Server-side override for the same workflow (Vercel function) | derived from `VITE_ASK_BASE_URL` / default |
+| `VITE_ASK_WIDGET_URL` | Ask Maps widget link (`https://…web.dappier.com/askai2/wd_…`) | the link in `src/lib/ask.ts` |
+| `ASK_BASE_URL` | Optional JSON endpoint for the legacy `/api/ask` proxy | unset — the proxy is unused by the UI |
 
 Both can be changed at runtime in **Settings** (stored in `localStorage`), which is useful when a token hits its rate limit or is domain-restricted. Settings → *Save & reload* applies them.
 
 ## Ask Maps: how the integration works
 
-The workflow endpoint doesn't publish a request schema, so the client and the proxy are deliberately tolerant:
+Dappier's Ask AI is a **hosted widget**, not a JSON API. The link you get from the Dappier dashboard
+(`https://<tenant>.web.dappier.com/askai2/wd_…`) is the product itself; Dappier's own loader script mounts
+that page in an iframe on publisher sites. Posting JSON to that URL only returns the page markup, which is why
+a server-side proxy can never answer questions — every request "succeeds" with HTML and no text.
 
-1. **Request shapes** — probes `{query}` / `{message}` / `{prompt}` / `{input}` / `{text}` (plus `messages` history and a `context` object) and remembers whichever the endpoint accepts.
-2. **Response formats** — normalises JSON, OpenAI-style `choices[].message.content`, nested `data.answer`, SSE (`data:` chunks), NDJSON, and plain text/markdown.
-3. **Map actions** — extracts ` ```json {say, places[], center, zoom, route} ``` ` blocks or `[[map: {...}]]` directives. If the answer is prose, place names are extracted heuristically, geocoded near the current view, and verified against the text.
-4. **Transport** — `/api/ask` (Vercel function or Vite middleware) keeps the upstream URL server-side and avoids CORS; if the proxy is unavailable the browser calls the workflow directly.
+So the app embeds the widget:
+
+1. **Embed** — `AskPanel` renders the widget URL in an iframe (`allow-scripts allow-same-origin allow-forms allow-popups`),
+   so the widget keeps its own session, streaming, and styling.
+2. **Configure** — the URL comes from `VITE_ASK_WIDGET_URL`, else the default in `src/lib/ask.ts`, and can be
+   overridden in Settings (stored in `localStorage` as `arenamaps.ask.widget`).
+3. **Fallback** — if the URL is empty the panel explains how to set it; the header and footer always offer
+   "open in a new tab" for cases where a browser blocks third-party frames.
+4. **Legacy path** — `api/ask.ts` + `server/askCore.ts` (shape probing, SSE/JSON normalisation, `ASK_BASE_URL`)
+   are still in the repo for a real JSON endpoint, and `src/lib/ask.ts` still maps answers to map intents.
 
 The API key/URL is never required in the browser to render the map, and all user data (saved places, recents, theme, token overrides) stays in `localStorage`.
 
@@ -80,10 +88,10 @@ The API key/URL is never required in the browser to render the map, and all user
 The repo is Vercel-ready:
 
 - `vercel.json` pins the Vite framework, build command, output directory, and a 60s max duration for `api/ask`
-- `api/ask.ts` is a serverless proxy around `server/askCore.ts` (shared with the dev middleware)
+- `api/ask.ts` is an optional serverless proxy around `server/askCore.ts` (unused by the widget-based UI)
 - `api/config.ts` hands the browser the public token at runtime, so an env var change doesn't require a code change
 - Add `VITE_MAPBOX_TOKEN` in the Vercel project (Production + Preview) before the first build; without it the deployed app shows the token setup screen
-- `ASK_BASE_URL` can be set server-side to point the proxy at a different workflow
+- `VITE_ASK_WIDGET_URL` is optional; set it to your own Dappier widget link. `ASK_BASE_URL` only affects the legacy proxy
 
 ## Architecture
 
@@ -114,10 +122,10 @@ npm run test:logic
 npm run test:ui
 ```
 
-The UI smoke test stubs the Mapbox GL module and network, then drives the real React tree: opening Ask, failing and retrying a request, rendering places, opening details, computing a route with mocked Directions, saving a place, searching, and toggling the theme.
+The UI smoke test stubs the Mapbox GL module and network, then drives the real React tree: opening Ask and asserting the embedded widget, opening place details, computing a route with mocked Directions, saving a place, searching, and toggling the theme.
 
 ## Notes & limits
 
 - Transit, traffic-aware ETAs, and street-level imagery are not exposed by the current product scope. Driving directions use the standard profile rather than `driving-traffic`.
 - Search Box and Directions require the Mapbox token to have the corresponding scopes enabled. Geocoding is used automatically as a fallback when POI search isn't available on a token.
-- The Ask workflow's answer quality and map actions depend on what that workflow returns; the UI degrades to prose plus geocoded guesses when no structured output is present.
+- Ask Maps renders Dappier's widget in an iframe, so its answers cannot be parsed into map pins. If you need map actions driven by AI answers, point `ASK_BASE_URL` at an endpoint that returns the `{say, places[], route}` JSON contract and wire the panel back to `/api/ask`.

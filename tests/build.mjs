@@ -11,6 +11,7 @@ const shared = {
   logLevel: 'error',
   define: {
     'import.meta.env.VITE_ASK_BASE_URL': '""',
+    'import.meta.env.VITE_ASK_WIDGET_URL': '""',
     'import.meta.env.VITE_MAPBOX_TOKEN': '"pk.test.token"',
   },
 }

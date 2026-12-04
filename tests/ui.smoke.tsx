@@ -94,27 +94,27 @@ async function main() {
     Array.from(doc.querySelectorAll(sel)).find((el) => (el.textContent ?? '').includes(needle)) as HTMLElement | undefined
   const click = (el?: HTMLElement) => el?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }))
 
-  // 1. Open Ask panel
+  // 1. Ask panel embeds the Dappier widget
   click(doc.querySelector('.ask-fab') as HTMLElement)
-  await wait(120)
+  await wait(140)
   const askEl = doc.querySelector('.ask')
   if (askEl?.classList.contains('is-open')) console.log('ok: ask panel opens')
   else { fails++; console.log('FAIL: ask panel did not open') }
-  if ((askEl?.textContent ?? '').includes('Ask anything about the map')) console.log('ok: ask welcome shown')
-  else { fails++; console.log('FAIL: ask welcome missing') }
+  const askFrame = doc.querySelector('.ask__frame') as HTMLIFrameElement | null
+  const askSrc = askFrame?.getAttribute('src') ?? ''
+  if (askSrc.includes('web.dappier.com')) console.log('ok: ask widget embedded', askSrc)
+  else { fails++; console.log('FAIL: ask widget iframe missing', (askEl?.innerHTML ?? '').slice(0, 200)) }
+  if ((askEl?.textContent ?? '').includes('Powered by Dappier')) console.log('ok: ask header labels the widget')
+  else { fails++; console.log('FAIL: ask header label') }
 
-  // 2. Send a prompt (network fails => error path)
-  const chip = Array.from(doc.querySelectorAll('.ask__chip')).find((el) => (el.textContent ?? '').includes('Best coffee')) as HTMLElement | undefined
-  click(chip)
-  await wait(120)
-  if (doc.querySelector('.typing')) console.log('ok: typing indicator')
-  else console.log('note: typing already resolved')
-  await wait(700)
-  const askText = doc.querySelector('.ask')?.textContent ?? ''
-  if (/unreachable/i.test(askText)) console.log('ok: ask error state rendered')
-  else { fails++; console.log('FAIL: ask error state missing', askText.slice(-200)) }
-  if (doc.querySelector('.msg--error')) console.log('ok: error bubble styled')
-  else { fails++; console.log('FAIL: no error bubble') }
+  // 2. Widget can be opened standalone, and the panel closes
+  const askExternal = doc.querySelector('[aria-label="Open Ask Maps in a new tab"]') as HTMLAnchorElement | null
+  if ((askExternal?.getAttribute('href') ?? '').includes('web.dappier.com')) console.log('ok: open-in-new-tab link')
+  else { fails++; console.log('FAIL: external widget link') }
+  click(doc.querySelector('[aria-label="Close Ask Maps"]') as HTMLElement)
+  await wait(140)
+  if (!(doc.querySelector('.ask')?.classList.contains('is-open'))) console.log('ok: ask panel closes')
+  else { fails++; console.log('FAIL: ask panel did not close') }
 
   // 3. Category search (network fails => toast)
   click(byText('Restaurants'))
@@ -145,16 +145,10 @@ async function main() {
   if (!doc.querySelector('.modal')) console.log('ok: settings modal closes')
   else { fails++; console.log('FAIL: settings modal close') }
 
-  // 7. Success path: mock Ask + directions, retry the failed message
+  // 7. Mocked network, then search a place and open its details
   const json = (body: any, status = 200) => ({ ok: status < 400, status, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) })
-  const askAnswer = 'Here is a spot I like:\n```json\n' + JSON.stringify({
-    say: 'Try **Mean Mug Coffee** — cozy, local, and walkable.',
-    places: [{ name: 'Mean Mug Coffee', address: 'Chattanooga, TN', lat: 35.0099, lng: -85.3111 }],
-    zoom: 15,
-  }) + '\n```'
   g.fetch = async (url: any) => {
     const u = String(url)
-    if (u.includes('/api/ask')) return json({ answer: askAnswer, transport: 'proxy' })
     if (u.includes('directions/v5')) return json({
       routes: [{
         distance: 1250, duration: 360,
@@ -169,22 +163,30 @@ async function main() {
     if (u.includes('geocode') || u.includes('searchbox')) return json({ features: [{ properties: { name: 'Mean Mug Coffee', full_address: '407 E Main St, Chattanooga, TN', place_formatted: 'Chattanooga, TN', coordinates: { longitude: -85.3111, latitude: 35.0099 }, mapbox_id: 'poi.123', feature_type: 'poi', poi_category: ['cafe'] }, geometry: { coordinates: [-85.3111, 35.0099] } }] })
     return json({}, 503)
   }
-  const retry = Array.from(doc.querySelectorAll('.msg__error-actions button')).find((el) => (el.textContent ?? '').includes('Retry')) as HTMLElement | undefined
-  click(retry)
-  await wait(700)
-  const askText2 = doc.querySelector('.ask')?.textContent ?? ''
-  if (askText2.includes('Mean Mug Coffee')) console.log('ok: ask success renders answer')
-  else { fails++; console.log('FAIL: ask success answer missing', askText2.slice(-220)) }
-  if (doc.querySelector('.ask-places')) console.log('ok: ask places list rendered')
-  else { fails++; console.log('FAIL: ask places list') }
-  if (doc.querySelectorAll('.map-pin--ask').length > 0) console.log('ok: ask marker on map')
-  else console.log('note: ask marker not observable in stub (markers use DOM elements)')
 
-  // 8. Open the place from the chat
-  click(doc.querySelector('.ask-place__main') as HTMLElement)
-  await wait(200)
+  const searchBox = doc.querySelector('.searchbox input') as HTMLInputElement | null
+  if (!searchBox) { fails++; console.log('FAIL: search input missing for place flow') }
+  else {
+    const setSearch = (input: HTMLInputElement, value: string) => {
+      const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!
+      setter.call(input, value)
+      input.dispatchEvent(new dom.window.Event('input', { bubbles: true }))
+    }
+    searchBox.focus()
+    searchBox.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true }))
+    await wait(80)
+    setSearch(searchBox, 'Mean Mug')
+    await wait(500)
+    const picks = doc.querySelectorAll('.suggestion')
+    if (picks.length > 0) console.log('ok: suggestions appear', picks.length)
+    else { fails++; console.log('FAIL: no suggestions') }
+    click(picks[0] as HTMLElement)
+    await wait(450)
+  }
+
+  // 8. Place details from the picked suggestion
   const detailText = doc.querySelector('.panel')?.textContent ?? ''
-  if (detailText.includes('Mean Mug Coffee') && detailText.includes('Directions')) console.log('ok: place details open from ask')
+  if (detailText.includes('Mean Mug Coffee') && detailText.includes('Directions')) console.log('ok: place details open')
   else { fails++; console.log('FAIL: place details', detailText.slice(0, 200)) }
 
   // 9. Directions from place details

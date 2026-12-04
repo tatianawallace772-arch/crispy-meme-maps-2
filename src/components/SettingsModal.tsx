@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getMapboxToken, setMapboxToken } from '../lib/mapbox'
-import { getAskUrl, setAskUrl } from '../lib/ask'
+import { getAskWidgetUrl, setAskWidgetUrl } from '../lib/ask'
 import { CloseIcon, ExternalIcon, SettingsIcon } from './Icons'
 
 interface Props {
@@ -21,7 +21,7 @@ export default function SettingsModal({ open, onClose, onClearData, onNotify, sa
   useEffect(() => {
     if (!open) return
     setToken(getMapboxToken())
-    setAskUrlValue(getAskUrl())
+    setAskUrlValue(getAskWidgetUrl())
     setConfirmClear(false)
     setTestState('idle')
     setTestMessage('')
@@ -111,7 +111,7 @@ export default function SettingsModal({ open, onClose, onClearData, onNotify, sa
           </section>
 
           <section className="field-group">
-            <label htmlFor="ask-url">Ask Maps workflow URL</label>
+            <label htmlFor="ask-url">Ask Maps widget link</label>
             <input
               id="ask-url"
               value={askUrl}
@@ -120,7 +120,8 @@ export default function SettingsModal({ open, onClose, onClearData, onNotify, sa
               autoComplete="off"
             />
             <p className="field-hint">
-              Requests go through <code>/api/ask</code> first, then straight to this workflow URL from the browser.
+              Paste the Dappier widget link (<code>https://…web.dappier.com/askai2/wd_…</code>). It opens inside the Ask
+              panel as an embedded widget.
             </p>
           </section>
 
@@ -172,7 +173,7 @@ export default function SettingsModal({ open, onClose, onClearData, onNotify, sa
               className="btn btn--primary"
               onClick={() => {
                 setMapboxToken(token.trim())
-                setAskUrl(askUrl.trim())
+                setAskWidgetUrl(askUrl.trim())
                 onNotify('Settings saved — reloading map')
                 window.setTimeout(() => window.location.reload(), 400)
               }}
